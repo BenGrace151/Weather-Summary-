@@ -39,7 +39,7 @@ html,body{background:#2f4a5c}
 .d i{position:absolute;left:148px;top:10px}
 #upd{font-size:18px}
 </style></head><body>
-<div id="stage"><div id="alert"></div><div id="upd">Sample data, waiting for live weather</div>
+<div id="stage"><div id="alert"></div><div id="upd">Loading weather</div>
 <div id="icon"></div><div id="temp"></div><div id="cond"></div>
 <div id="chips"></div><div id="hours"></div><div id="week"></div></div>
 <script>
@@ -49,7 +49,7 @@ function $(i){return document.getElementById(i);}
 function get(u,ok){var x=new XMLHttpRequest();x.open('GET',u);x.timeout=20000;
   x.onload=function(){if(x.status===200){ok(JSON.parse(x.responseText));}else{fail();}};
   x.onerror=x.ontimeout=fail;x.send();}
-function fail(){$('upd').innerHTML=(last?'Couldn’t update. Showing '+last:'Can’t reach weather service. Numbers below are samples.');}
+function fail(){$('upd').innerHTML=(last?'Couldn’t update. Showing '+last:'Can’t reach weather service. No data yet.');}
 var last='';
 function icon(t,day){
   t=t.toLowerCase();
@@ -94,41 +94,24 @@ function num(o,f){return o&&o.value!==null?Math.round(f(o.value)):null;}
 function show(v,u){return v===null?'–':v+u;}
 function F(c){return c*9/5+32;}
 function load(){
-  get('https://api.weather.gov/points/'+LAT+','+LON,function(pt){
-    var q=pt.properties;
-    get(q.forecast,function(d){week(d.properties.periods);});
-    get(q.forecastHourly,function(d){
-      var p=d.properties.periods;chart(p);
-      now(p[0].temperature,p[0].shortForecast,p[0].isDaytime);
-      get(q.observationStations,function(s){
-        get(s.features[0].id+'/observations/latest',function(o){
-          var w=o.properties,mph=function(k){return k*0.621371;},same=function(x){return x;};
-          var t=num(w.temperature,F);
-          if(t!==null) now(t,w.textDescription||p[0].shortForecast,p[0].isDaytime);
-          var feel=num(w.windChill,F);if(feel===null)feel=num(w.heatIndex,F);if(feel===null)feel=t;
-          chips([['Feels like',show(feel,'°')],['Wind',show(num(w.windSpeed,mph),' mph')],['Gusts',show(num(w.windGust,mph),' mph')],
-            ['Humidity',show(num(w.relativeHumidity,same),'%')],['Dew point',show(num(w.dewpoint,F),'°')],
-            ['Pressure',w.barometricPressure.value===null?'–':(w.barometricPressure.value*0.0002953).toFixed(2)+' in']]);
-          var d2=new Date();
-          last=DAYS[d2.getDay()]+', '+(d2.getMonth()+1)+'/'+d2.getDate()+' at '+hour(d2).replace(' ',':'+('0'+d2.getMinutes()).slice(-2)+' ');
-          $('upd').innerHTML='Last updated '+last;
-        });
-      });
-    });
-  });
-  get('https://api.weather.gov/alerts/active?point='+LAT+','+LON,function(a){
-    var n=[],i;for(i=0;i<a.features.length;i++)n.push(a.features[i].properties.event);
-    $('alert').innerHTML=n.join(', ');
+  get('data.json?t='+new Date().getTime(),function(d){
+    week(d.forecast);chart(d.hourly);
+    var p=d.hourly[0],w=d.obs,same=function(x){return x;},mph=function(k){return k*0.621371;};
+    var t=num(w.temperature,F);
+    now(t===null?p.temperature:t,t===null?p.shortForecast:(w.textDescription||p.shortForecast),p.isDaytime);
+    if(t===null)t=p.temperature;
+    var feel=num(w.windChill,F);if(feel===null)feel=num(w.heatIndex,F);if(feel===null)feel=t;
+    var bp=w.barometricPressure&&w.barometricPressure.value;
+    chips([['Feels like',show(feel,'°')],['Wind',show(num(w.windSpeed,mph),' mph')],['Gusts',show(num(w.windGust,mph),' mph')],
+      ['Humidity',show(num(w.relativeHumidity,same),'%')],['Dew point',show(num(w.dewpoint,F),'°')],
+      ['Pressure',bp?(bp*0.0002953).toFixed(2)+' in':'–']]);
+    var u=new Date(d.time),old=(new Date()-u)>36e5;
+    last=DAYS[u.getDay()]+', '+(u.getMonth()+1)+'/'+u.getDate()+' at '+hour(u).replace(' ',':'+('0'+u.getMinutes()).slice(-2)+' ');
+    $('upd').innerHTML='Last updated '+last+(old?' (out of date)':'');
+    $('alert').innerHTML=d.alerts.join(', ');
   });
 }
-(function sample(){
-  var t=new Date(),h=[],w=[],i,temps=[34,35,36,36,34,32,31,30];
-  for(i=0;i<8;i++)h.push({startTime:new Date(t.getTime()+i*36e5),temperature:temps[i],probabilityOfPrecipitation:{value:10}});
-  for(i=0;i<14;i++)w.push({isDaytime:i%2===0,startTime:new Date(t.getTime()+Math.floor(i/2)*864e5),temperature:i%2?25:38,shortForecast:'Partly Cloudy'});
-  chart(h);week(w);now(34,'Partly Cloudy',true);
-  chips([['Feels like','29°'],['Wind','8 mph'],['Gusts','15 mph'],['Humidity','62%'],['Dew point','23°'],['Pressure','30.12 in']]);
-  $('alert').innerHTML='Sample alert: Winter Weather Advisory';
-})();
+
 function fit(){
   var w=window.innerWidth,h=window.innerHeight,st=$('stage').style,k=Math.min(w/1024,h/768),t='';
   if(w>h){st.width='1024px';st.height='768px';t='translate('+(w-1024*k)/2+'px,'+(h-768*k)/2+'px) scale('+k+')';}
