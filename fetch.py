@@ -20,7 +20,7 @@ data = {
     "forecast": get(points["forecast"])["properties"]["periods"],
     "hourly": get(points["forecastHourly"])["properties"]["periods"][:8],
     "obs": get(station + "/observations/latest")["properties"],
-    "alerts": [a["properties"]["event"] for a in get(f"{API}/alerts/active?point={HERE}")["features"]],
+    "alerts": [{"event": a["properties"]["event"], "end": a["properties"].get("ends") or a["properties"].get("expires")} for a in get(f"{API}/alerts/active?point={HERE}")["features"]],
 }
 with open("site/data.json", "w") as f:
     json.dump(data, f)

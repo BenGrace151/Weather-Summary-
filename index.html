@@ -52,15 +52,17 @@ function get(u,ok){var x=new XMLHttpRequest();x.open('GET',u);x.timeout=20000;
 function fail(){$('upd').innerHTML=(last?'Couldn’t update. Showing '+last:'Can’t reach weather service. No data yet.');}
 var last='';
 function icon(t,day){
-  t=t.toLowerCase();
-  var sun='<circle cx="50" cy="42" r="22" fill="#fff"/>';
-  var moon='<path d="M60 18a26 26 0 1 0 18 40 22 22 0 0 1-18-40z" fill="#fff"/>';
-  var cloud='<path d="M26 74a16 16 0 0 1 2-32 22 22 0 0 1 42-2 17 17 0 0 1 4 34z" fill="#9a9a9a"/>';
-  var s=day?sun:moon;
-  if(/rain|shower|drizzle|thunder/.test(t)) s=cloud+'<path d="M36 80l-5 14M54 80l-5 14M72 80l-5 14" stroke="#b5e0ff" stroke-width="5"/>';
-  else if(/snow|sleet|flurr|ice|freez/.test(t)) s=cloud+'<circle cx="34" cy="86" r="4" fill="#fff"/><circle cx="52" cy="92" r="4" fill="#fff"/><circle cx="70" cy="86" r="4" fill="#fff"/>';
-  else if(/fog|haze/.test(t)) s=cloud+'<path d="M20 84h62M28 94h50" stroke="#9a9a9a" stroke-width="5"/>';
-  else if(/partly|mostly sunny|mostly clear/.test(t)) s=s+cloud;
+  t=t.toLowerCase().split(' then ')[0];
+  var sun='<circle cx="50" cy="50" r="20" fill="#ffd21f"/><path d="M50 12v10M50 78v10M12 50h10M78 50h10M23 23l7 7M70 70l7 7M23 77l7-7M70 30l7-7" stroke="#ffd21f" stroke-width="7" stroke-linecap="round"/>';
+  var moon='<path d="M60 18a32 32 0 1 0 20 50 27 27 0 0 1-20-50z" fill="#fff3c4"/>';
+  var cloud='<path d="M26 74a16 16 0 0 1 2-32 22 22 0 0 1 42-2 17 17 0 0 1 4 34z" fill="#e3edf3"/>';
+  var sky=day?sun:moon,s=sky;
+  if(/thunder/.test(t)) s=cloud+'<path d="M54 66l-16 20h11l-5 14 20-22H52l8-12z" fill="#ffd21f"/>';
+  else if(/snow|sleet|flurr|ice|freez|wintry/.test(t)) s=cloud+'<circle cx="34" cy="86" r="5" fill="#fff"/><circle cx="52" cy="93" r="5" fill="#fff"/><circle cx="70" cy="86" r="5" fill="#fff"/>';
+  else if(/rain|shower|drizzle/.test(t)) s=cloud+'<path d="M36 80l-5 14M54 80l-5 14M72 80l-5 14" stroke="#6cc4ff" stroke-width="7" stroke-linecap="round"/>';
+  else if(/fog|haze/.test(t)) s=cloud+'<path d="M20 84h62M28 95h50" stroke="#e3edf3" stroke-width="6"/>';
+  else if(/mostly sunny|mostly clear/.test(t)) s=sky+'<g transform="translate(42,48) scale(.55)">'+cloud+'</g>';
+  else if(/partly/.test(t)) s='<g transform="translate(4,0) scale(.8)">'+sky+'</g><g transform="translate(18,24) scale(.8)">'+cloud+'</g>';
   else if(/cloud|overcast/.test(t)) s=cloud;
   return '<svg viewBox="0 0 100 100" width="150" height="150">'+s+'</svg>';
 }
@@ -74,7 +76,8 @@ function chart(p){
     pts+=x+','+y+' ';
     out+='<circle cx="'+x+'" cy="'+y+'" r="3" fill="#fff"/><text x="'+x+'" y="'+(y-14)+'" font-size="20" fill="#fff" text-anchor="middle">'+v[i]+'°</text>'+
       '<text x="'+x+'" y="198" font-size="16" fill="#d3dfe6" text-anchor="middle">'+hour(new Date(p[i].startTime))+'</text>'+
-      '<text x="'+x+'" y="224" font-size="14" fill="#b5e0ff" text-anchor="middle">'+r+'% wet</text>';
+      '<text x="'+x+'" y="219" font-size="13" fill="#b5e0ff" text-anchor="middle">'+r+'% chance</text>'+
+      '<text x="'+x+'" y="235" font-size="13" fill="#b5e0ff" text-anchor="middle">of '+(/snow|flurr/i.test(p[i].shortForecast||'')&&!/rain/i.test(p[i].shortForecast)?'snow':'rain')+'</text>';
   }
   $('hours').innerHTML='<svg width="612" height="240"><polyline points="'+pts+'" fill="none" stroke="#fff" stroke-width="1.5"/>'+out+'</svg>';
 }
@@ -102,13 +105,19 @@ function load(){
     if(t===null)t=p.temperature;
     var feel=num(w.windChill,F);if(feel===null)feel=num(w.heatIndex,F);if(feel===null)feel=t;
     var bp=w.barometricPressure&&w.barometricPressure.value;
-    chips([['Feels like',show(feel,'°')],['Wind',show(num(w.windSpeed,mph),' mph')],['Gusts',show(num(w.windGust,mph),' mph')],
+    chips([['Feels like',show(feel,'°')],['Wind',show(num(w.windSpeed,mph),' mph')+(num(w.windSpeed,mph)>0&&w.windDirection&&w.windDirection.value!==null?' '+['N','NE','E','SE','S','SW','W','NW'][Math.round(w.windDirection.value/45)%8]:'')],['Gusts',(num(w.windGust,mph)===null?'None':num(w.windGust,mph)+' mph')],
       ['Humidity',show(num(w.relativeHumidity,same),'%')],['Dew point',show(num(w.dewpoint,F),'°')],
       ['Pressure',bp?(bp*0.0002953).toFixed(2)+' in':'–']]);
     var u=new Date(d.time),old=(new Date()-u)>36e5;
     last=DAYS[u.getDay()]+', '+(u.getMonth()+1)+'/'+u.getDate()+' at '+hour(u).replace(' ',':'+('0'+u.getMinutes()).slice(-2)+' ');
     $('upd').innerHTML='Last updated '+last+(old?' (out of date)':'');
-    $('alert').innerHTML=d.alerts.join(', ');
+    var n=[],i,x,e,h;
+    for(i=0;i<d.alerts.length;i++){x=d.alerts[i];
+      if(x.end){e=new Date(x.end);h=hour(e);if(e.getMinutes())h=h.replace(' ',':'+('0'+e.getMinutes()).slice(-2)+' ');
+        n.push(x.event+' until '+DAYS[e.getDay()]+' '+h);}
+      else n.push(x.event||x);}
+    if(n.length>2)n=[n[0],'+ '+(n.length-1)+' more alerts'];
+    $('alert').innerHTML=n.join('<br>');
   });
 }
 
