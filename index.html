@@ -38,9 +38,12 @@ html,body{background:#2f4a5c}
 .c,.d small,#upd{color:#d3dfe6}
 .d i{position:absolute;left:148px;top:10px}
 #upd{font-size:18px}
+#temp{font-size:128px}
+#compass{left:462px;top:98px;width:166px;height:166px}
+#alert{font-size:17px}
 </style></head><body>
 <div id="stage"><div id="alert"></div><div id="upd">Loading weather</div>
-<div id="icon"></div><div id="temp"></div><div id="cond"></div>
+<div id="icon"></div><div id="temp"></div><div id="cond"></div><div id="compass"></div>
 <div id="chips"></div><div id="hours"></div><div id="week"></div></div>
 <script>
 var LAT=40.0507, LON=-77.5206;
@@ -71,13 +74,12 @@ function chart(p){
   var n=8,i,v=[],min=999,max=-999,pts='',out='';
   for(i=0;i<n;i++){v.push(p[i].temperature);min=Math.min(min,v[i]);max=Math.max(max,v[i]);}
   for(i=0;i<n;i++){
-    var x=30+i*79,y=150-(v[i]-min)/((max-min)||1)*100;
+    var x=30+i*78,y=150-(v[i]-min)/((max-min)||1)*100;
     var r=p[i].probabilityOfPrecipitation;r=r&&r.value||0;
     pts+=x+','+y+' ';
     out+='<circle cx="'+x+'" cy="'+y+'" r="3" fill="#fff"/><text x="'+x+'" y="'+(y-14)+'" font-size="20" fill="#fff" text-anchor="middle">'+v[i]+'°</text>'+
-      '<text x="'+x+'" y="198" font-size="16" fill="#d3dfe6" text-anchor="middle">'+hour(new Date(p[i].startTime))+'</text>'+
-      '<text x="'+x+'" y="219" font-size="13" fill="#b5e0ff" text-anchor="middle">'+r+'% chance</text>'+
-      '<text x="'+x+'" y="235" font-size="13" fill="#b5e0ff" text-anchor="middle">of '+(/snow|flurr/i.test(p[i].shortForecast||'')&&!/rain/i.test(p[i].shortForecast)?'snow':'rain')+'</text>';
+      '<text x="'+x+'" y="198" font-size="16" fill="#d3dfe6" text-anchor="middle">'+hour(new Date(p[i].startTime)).replace(' ','').toUpperCase()+'</text>'+
+      '<text x="'+x+'" y="224" font-size="13" fill="#b5e0ff" text-anchor="middle">'+r+'% '+(/snow|flurr/i.test(p[i].shortForecast||'')&&!/rain/i.test(p[i].shortForecast)?'snow':'rain')+'</text>';
   }
   $('hours').innerHTML='<svg width="612" height="240"><polyline points="'+pts+'" fill="none" stroke="#fff" stroke-width="1.5"/>'+out+'</svg>';
 }
@@ -96,6 +98,13 @@ function week(p){
 function num(o,f){return o&&o.value!==null?Math.round(f(o.value)):null;}
 function show(v,u){return v===null?'–':v+u;}
 function F(c){return c*9/5+32;}
+function compass(v,deg){
+  var h='<svg width="166" height="166" viewBox="0 0 166 166"><circle cx="83" cy="83" r="80" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>',L=['N','E','S','W'],P=[[83,24],[146,89],[83,154],[20,89]],i;
+  for(i=0;i<4;i++)h+='<text x="'+P[i][0]+'" y="'+P[i][1]+'" font-size="16" fill="#d3dfe6" text-anchor="middle">'+L[i]+'</text>';
+  if(v>0&&deg!==null&&deg!==undefined)h+='<path d="M83 29L72 52L83 46L94 52Z" fill="#ffd21f" transform="rotate('+deg+' 83 83)"/>';
+  h+='<text x="83" y="94" font-size="42" font-weight="300" fill="#fff" text-anchor="middle">'+(v===null?'–':v)+'</text><text x="83" y="116" font-size="15" fill="#d3dfe6" text-anchor="middle">mph</text></svg>';
+  $('compass').innerHTML=h;
+}
 function load(){
   get('data.json?t='+new Date().getTime(),function(d){
     week(d.forecast);chart(d.hourly);
@@ -103,9 +112,10 @@ function load(){
     var t=num(w.temperature,F);
     now(t===null?p.temperature:t,t===null?p.shortForecast:(w.textDescription||p.shortForecast),p.isDaytime);
     if(t===null)t=p.temperature;
+    compass(num(w.windSpeed,mph),w.windDirection&&w.windDirection.value);
     var feel=num(w.windChill,F);if(feel===null)feel=num(w.heatIndex,F);if(feel===null)feel=t;
     var bp=w.barometricPressure&&w.barometricPressure.value;
-    chips([['Feels like',show(feel,'°')],['Wind',show(num(w.windSpeed,mph),' mph')+(num(w.windSpeed,mph)>0&&w.windDirection&&w.windDirection.value!==null?' '+['N','NE','E','SE','S','SW','W','NW'][Math.round(w.windDirection.value/45)%8]:'')],['Gusts',(num(w.windGust,mph)===null?'None':num(w.windGust,mph)+' mph')],
+    chips([['Feels like',show(feel,'°')],['Wind',show(num(w.windSpeed,mph),' mph')],['Gusts',show(num(w.windGust,mph),' mph')],
       ['Humidity',show(num(w.relativeHumidity,same),'%')],['Dew point',show(num(w.dewpoint,F),'°')],
       ['Pressure',bp?(bp*0.0002953).toFixed(2)+' in':'–']]);
     var u=new Date(d.time),old=(new Date()-u)>36e5;
@@ -113,8 +123,8 @@ function load(){
     $('upd').innerHTML='Last updated '+last+(old?' (out of date)':'');
     var n=[],i,x,e,h;
     for(i=0;i<d.alerts.length;i++){x=d.alerts[i];
-      if(x.end){e=new Date(x.end);h=hour(e);if(e.getMinutes())h=h.replace(' ',':'+('0'+e.getMinutes()).slice(-2)+' ');
-        n.push(x.event+' until '+DAYS[e.getDay()]+' '+h);}
+      if(x.end){e=new Date(x.end);
+        n.push(x.event+' in effect until '+DAYS[e.getDay()]+' '+(e.getMonth()+1)+'/'+e.getDate()+' at '+('0'+e.getHours()).slice(-2)+':'+('0'+e.getMinutes()).slice(-2));}
       else n.push(x.event||x);}
     if(n.length>2)n=[n[0],'+ '+(n.length-1)+' more alerts'];
     $('alert').innerHTML=n.join('<br>');
