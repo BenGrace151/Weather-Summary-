@@ -18,7 +18,7 @@ station = get(points["observationStations"])["features"][0]["id"]
 data = {
     "time": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     "forecast": get(points["forecast"])["properties"]["periods"],
-    "hourly": get(points["forecastHourly"])["properties"]["periods"][:8],
+    "hourly": get(points["forecastHourly"])["properties"]["periods"][:30],
     "obs": get(station + "/observations/latest")["properties"],
     "alerts": [{"event": a["properties"]["event"], "end": a["properties"].get("ends") or a["properties"].get("expires")} for a in get(f"{API}/alerts/active?point={HERE}")["features"]],
 }

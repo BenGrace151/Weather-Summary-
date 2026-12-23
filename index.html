@@ -111,6 +111,8 @@ function compass(v,deg){
 }
 function load(){
   get('data.json?t='+new Date().getTime(),function(d){
+    var i=0;while(i<d.hourly.length-8&&new Date(d.hourly[i].startTime).getTime()+36e5<=new Date().getTime())i++;
+    d.hourly=d.hourly.slice(i);
     week(d.forecast);chart(d.hourly);
     var p=d.hourly[0],w=d.obs,same=function(x){return x;},mph=function(k){return k*0.621371;};
     var t=num(w.temperature,F);
